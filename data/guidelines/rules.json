@@ -1,0 +1,53 @@
+{
+  "_comment": "Machine-readable version of the guideline documents. Rules decide using this file; the documents are retrieved as evidence. Keep both in step; tests check they agree.",
+  "marine_cargo": {
+    "exposure_field": "annual_transit_value",
+    "base_rate_pct": 0.12,
+    "min_premium": 1500,
+    "min_deductible": 2500,
+    "max_line": 10000000,
+    "excluded_activities": ["livestock", "bulk oil", "bulk chemicals", "cash", "bullion", "precious stones", "sanctioned territory"],
+    "loads": {"refrigerated": 25, "high_theft": 40},
+    "refer": {"limit_over": 5000000, "loss_ratio_over_pct": 60, "war_and_strikes": true},
+    "required": ["commodity", "annual_transit_value", "routes", "packing", "limit", "loss_ratio_5y_pct"]
+  },
+  "commercial_property": {
+    "exposure_field": "total_insured_value",
+    "base_rate_pct": 0.18,
+    "min_premium": 2000,
+    "min_deductible": 5000,
+    "max_line": 75000000,
+    "excluded_activities": ["nightclub", "fireworks", "waste recycling", "thatched"],
+    "loads": {"no_sprinklers": 30, "flood_zone_3": 50},
+    "refer": {"tiv_over": 50000000, "flood_zone_3": true, "unsprinklered_warehouse_tiv_over": 10000000},
+    "required": ["occupancy", "construction", "total_insured_value", "sprinklers", "flood_zone"]
+  },
+  "cyber": {
+    "exposure_field": "annual_revenue",
+    "base_rate_pct": 0.25,
+    "min_premium": 3000,
+    "min_deductible": 10000,
+    "max_line": 10000000,
+    "excluded_activities": ["cryptocurrency exchange", "gambling", "adult content"],
+    "decline_if_no_mfa": true,
+    "appetite_revenue": [5000000, 500000000],
+    "loads": {"no_edr": 20, "claim_last_3y": 35},
+    "refer": {"revenue_over": 500000000, "no_offline_backups": true, "cards_over": 1000000},
+    "required": ["industry", "annual_revenue", "mfa", "offline_backups", "edr", "cards_per_year", "claims_3y"]
+  },
+  "professional_indemnity": {
+    "exposure_field": "annual_fees",
+    "base_rate_pct": 1.1,
+    "min_premium": 2500,
+    "min_deductible": 5000,
+    "max_line": 20000000,
+    "excluded_activities": ["pension transfer advice", "medical", "regulatory investigation"],
+    "loads": {"us_fees_over_10pct": 30, "per_claim_5y": 25, "max_claims_loaded": 2},
+    "refer": {"us_fees_over_pct": 20, "limit_over": 10000000, "claims_5y_over": 2},
+    "required": ["profession", "annual_fees", "us_fees_pct", "limit", "claims_5y"]
+  },
+  "delegated_authority": {
+    "max_auto_quote_premium": 25000,
+    "max_auto_quote_limit": 5000000
+  }
+}
