@@ -1,0 +1,11 @@
+.git
+.github
+var
+**/__pycache__
+*.egg-info
+docs
+infra
+tests
+evals
+.pytest_cache
+.ruff_cache

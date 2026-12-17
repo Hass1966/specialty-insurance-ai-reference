@@ -26,7 +26,7 @@ explains it; an explanation that is not grounded in the evidence is replaced. Ag
 the tools their role allows, only a senior underwriter can confirm a decline, every action is
 written to an append only audit log, and a kill switch stops the agents at once.
 
-**The evidence.** 63 automated tests in CI. Retrieval evaluation: groundedness 1.00, answer
+**The evidence.** 71 automated tests in CI. Retrieval evaluation: groundedness 1.00, answer
 accuracy 0.96, refusal accuracy 1.00. A simulated five minute outage of the policy admin system
 produced no duplicate quotes, and the bug it exposed is fixed and written up in a postmortem.
 
@@ -69,7 +69,21 @@ role scopes, the kill switch and the audit log apply exactly as they do everywhe
 | Event-driven intake: idempotency, retries with jitter, circuit breaker, timeouts, backpressure, dead letters, replay | [ADR 0002](docs/adr/0002-durable-queue-idempotency-and-dead-letters.md) | `tests/test_intake.py` |
 | Failure injection and a written postmortem with before and after numbers | `src/specialty_ai/chaos.py` | [PM-001](docs/postmortems/PM-001-policy-admin-outage.md) |
 | Underwriter workbench UI on the same guardrails | `src/specialty_ai/web/` | `tests/test_web.py` |
-| AWS deployment design | [Architecture](docs/architecture.md) | |
+| AWS deployment: Terraform, ECS Fargate, Aurora, SQS, DynamoDB, Bedrock | [infra/aws](infra/aws), [Architecture](docs/architecture.md#4-aws-deployment-eu-west-2) | `tests/test_cloud.py` |
+
+## Deploy on AWS
+
+```bash
+cd infra/aws
+terraform init && terraform apply -var image_tag=bootstrap -target=aws_ecr_repository.app
+docker buildx build --platform linux/arm64 -t <ecr_repository_url>:<git sha> --push ../..
+terraform apply -var image_tag=<git sha>          # add -var public=true -var 'allowed_cidrs=["<your ip>/32"]' for a demo
+```
+
+Two services on ECS Fargate across two availability zones behind a load balancer, Aurora PostgreSQL
+for shared checkpoints and the audit log, SQS with a dead letter queue, DynamoDB idempotency, the kill
+switch in SSM and Bedrock through a VPC endpoint. Details, diagram and what is deliberately left out:
+[architecture section 4](docs/architecture.md#4-aws-deployment-eu-west-2) and [infra/aws](infra/aws/README.md).
 
 ## How it works
 
@@ -93,7 +107,7 @@ authentication), quotes above authority and a submission with missing informatio
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
 
-pytest                                   # 63 tests
+pytest                                   # 71 tests
 specialty-ai eval                        # RAG evaluation and gate
 specialty-ai demo                        # all submissions through intake and the agents
 specialty-ai approve S-1002:v1 --approver ana --role underwriter
@@ -125,17 +139,19 @@ used up a message's retry budget. [Postmortem PM-001](docs/postmortems/PM-001-po
 
 ## Honest limits
 
-* The queue and stores are SQLite so everything runs on a laptop; [ADR 0002](docs/adr/0002-durable-queue-idempotency-and-dead-letters.md)
-  maps each one to SQS, RabbitMQ or Kafka. The AWS design in [architecture](docs/architecture.md) is
-  not deployed from this repository yet.
+* Locally the queue and stores are SQLite so everything runs on a laptop. The AWS adapters (SQS,
+  DynamoDB, Aurora, SSM) are tested against moto and a real PostgreSQL in CI, and the Terraform is
+  validated in CI, but I have not left a deployment running: it costs money while idle.
+* The workbench takes the approver's role from the form. Deployed, it belongs behind your identity
+  provider, with the role taken from the token.
 * The retrieval vector leg is TF-IDF; a dense embedding model drops in behind the same interface.
 * A timed out handler thread cannot be killed in Python; it finishes in the background and its
   result is discarded by the idempotency store.
 
 ## Roadmap
 
-Claims triage agent (coverage check against the wording, fraud indicators, routing), Terraform for
-the AWS deployment, OpenTelemetry export, and a Bedrock model comparison in the evaluation report.
+Claims triage agent (coverage check against the wording, fraud indicators, routing), Cognito on the
+workbench, OpenTelemetry export, and a Bedrock model comparison in the evaluation report.
 
 ## Licence
 

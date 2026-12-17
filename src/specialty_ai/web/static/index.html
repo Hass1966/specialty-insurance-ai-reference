@@ -199,8 +199,19 @@ function renderEmpty() {
 }
 
 async function runAll() {
-  try { await api('/api/cases/run', { method: 'POST' }); await load(false); }
-  catch (e) { alert(e.message); }
+  try {
+    const r = await api('/api/cases/run', { method: 'POST' });
+    if (r.queued && r.queued.length) {
+      $('detail').innerHTML = `<div class="empty"><h2>${r.queued.length} submissions sent to the queue</h2><p>The worker service is picking them up from SQS. This page refreshes as cases arrive.</p></div>`;
+      for (let i = 0; i < 45; i++) {
+        await new Promise((ok) => setTimeout(ok, 2000));
+        const d = await api('/api/cases');
+        state.cases = d.cases; renderList();
+        if (d.cases.every((c) => c.status !== 'not_processed')) break;
+      }
+    }
+    await load(false);
+  } catch (e) { alert(e.message); }
 }
 
 function renderList() {

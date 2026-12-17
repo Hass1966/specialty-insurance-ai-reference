@@ -19,9 +19,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-aws = ["boto3>=1.34"]
+aws = ["boto3>=1.34", "langgraph-checkpoint-postgres>=3.0", "psycopg[binary]>=3.2", "psycopg-pool>=3.2"]
 web = ["fastapi>=0.110", "uvicorn>=0.29"]
-dev = ["pytest>=8", "ruff>=0.5", "fastapi>=0.110", "httpx>=0.27"]
+dev = ["pytest>=8", "ruff>=0.5", "fastapi>=0.110", "httpx>=0.27", "moto[sqs,dynamodb,ssm]>=5.0"]
 
 [project.scripts]
 specialty-ai = "specialty_ai.cli:main"

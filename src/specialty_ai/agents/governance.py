@@ -70,6 +70,11 @@ class AuditLog:
                              json.dumps(detail or {}, default=str)))
             self.db.commit()
 
+    def timeline(self, subject: str) -> list[dict[str, Any]]:
+        rows = self.db.execute("SELECT ts, actor, action, outcome, detail FROM audit WHERE subject=? ORDER BY id",
+                               (subject,)).fetchall()
+        return [{"ts": t, "actor": a, "action": b, "outcome": c, "detail": json.loads(d)} for t, a, b, c, d in rows]
+
     def for_subject(self, subject: str) -> list[dict[str, Any]]:
         rows = self.db.execute("SELECT actor, action, outcome, detail FROM audit WHERE subject=? ORDER BY id",
                                (subject,)).fetchall()

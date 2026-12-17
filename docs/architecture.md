@@ -60,37 +60,70 @@ flowchart TB
 
 ## 4. AWS deployment (eu-west-2)
 
+Deployed by the Terraform in [infra/aws](../infra/aws). Three tiers across two availability zones; no
+task, database or model call needs the internet, except the policy admin API through the NAT gateway.
+
 ```mermaid
 flowchart TB
-  portal([Broker portal]) --> apigw[API Gateway<br/>WAF, auth]
-  apigw --> sqs[(SQS submissions<br/>redrive to DLQ)]
-  subgraph vpc[VPC, private subnets in 2 AZs]
-    subgraph ecs[ECS Fargate]
-      worker1[Intake consumer + agents<br/>AZ a]
-      worker2[Intake consumer + agents<br/>AZ b]
-      api1[Approval API + MCP server<br/>behind an internal ALB]
+  users([Underwriters<br/>VPN, Direct Connect or allowed CIDRs]) --> alb
+  portal([Broker portal or integration]) -->|SendMessage| sqs
+
+  subgraph region[AWS eu-west-2]
+    subgraph vpc[VPC 10.30.0.0/16]
+      alb[Application Load Balancer<br/>HTTPS, TLS 1.3, access logs to S3]
+      subgraph aza[Availability zone a]
+        weba[web task<br/>workbench + approval API]
+        wka[worker task<br/>intake consumer + agents]
+        dbw[(Aurora writer)]
+      end
+      subgraph azb[Availability zone b]
+        webb[web task<br/>workbench + approval API]
+        wkb[worker task<br/>intake consumer + agents]
+        dbr[(Aurora reader<br/>failover target)]
+      end
+      vpce[VPC endpoints<br/>Bedrock, SQS, SSM, Secrets Manager,<br/>ECR, Logs, KMS, S3, DynamoDB]
+      nat[NAT gateway]
     end
-    aurora[(Aurora PostgreSQL<br/>Multi-AZ: checkpoints, audit index)]
-    ddb[(DynamoDB<br/>idempotency keys)]
-    vec[(OpenSearch Serverless<br/>vector index)]
+    sqs[(SQS submissions)] -->|redrive| dlq[(SQS dead letter queue)]
+    ddb[(DynamoDB<br/>idempotency keys, PITR)]
+    bedrock[Amazon Bedrock<br/>explains, never decides]
+    ssm[SSM parameter<br/>kill switch]
+    sm[Secrets Manager<br/>Aurora password, rotated]
+    cw[CloudWatch<br/>logs, Container Insights, alarms to SNS]
   end
-  sqs --> worker1 & worker2
-  worker1 & worker2 --> aurora & ddb & vec
-  worker1 & worker2 -->|VPC endpoint| bedrock[Amazon Bedrock]
-  worker1 & worker2 --> pas[Policy admin API]
-  worker1 & worker2 --> s3[(S3 audit bucket<br/>object lock)]
-  ssm[SSM parameter<br/>kill switch, model id] -.-> worker1 & worker2
-  cw[CloudWatch + X-Ray<br/>DLQ reason alarms] -.-> sqs
-  sm[Secrets Manager<br/>separate security account] -.-> worker1 & worker2
+
+  alb --> weba & webb
+  sqs --> wka & wkb
+  weba & webb & wka & wkb --> dbw
+  dbw -. replication .- dbr
+  wka & wkb --> ddb
+  weba & webb & wka & wkb --> vpce --> bedrock
+  vpce --> ssm & sm & sqs
+  wka & wkb --> nat --> pas([Policy admin API])
 ```
 
-| Local component | AWS service |
-|---|---|
-| `WorkQueue` (SQLite) | SQS standard queue with a dead letter queue |
-| `IdempotencyStore` | DynamoDB conditional put |
-| LangGraph checkpoints, audit log | Aurora PostgreSQL; audit also to S3 with object lock |
-| `HybridIndex` | OpenSearch Serverless (BM25 plus k-NN), or Bedrock Knowledge Bases |
-| `BedrockLLM` | Amazon Bedrock through a VPC interface endpoint |
-| `KillSwitch` file | SSM Parameter Store or AppConfig feature flag |
-| Trace store | CloudWatch Logs and X-Ray, with the same trace id |
-| Agent identities | One IAM role per agent, scoped to its tools |
+| Tier | What | Resilience |
+|---|---|---|
+| Web | ALB to ECS Fargate `web` service (Graviton) | 2 to 4 tasks in 2 AZs, CPU target tracking, health checked, deployment circuit breaker with rollback |
+| Application | ECS Fargate `worker` service, long polling SQS | 2 to 6 tasks in 2 AZs, scaled on submissions waiting per worker |
+| Data | Aurora PostgreSQL Serverless v2: LangGraph checkpoints, audit log | Writer and reader in different AZs, 14 day backups, KMS encrypted |
+| Messaging | SQS with a dead letter queue, DynamoDB idempotency table | Managed, multi AZ; DLQ kept 14 days for replay |
+
+Shared state is the point of the design: a case paused by a worker in AZ a can be approved by an
+underwriter whose request lands on a web task in AZ b, because both read the same checkpoint in Aurora
+(`tests/test_cloud.py::test_postgres_state_is_shared_between_tasks`).
+
+| Local component | AWS | Code |
+|---|---|---|
+| `WorkQueue` (SQLite) | SQS standard queue with a dead letter queue | `cloud/aws.py` `SqsWorkQueue` |
+| `IdempotencyStore` | DynamoDB conditional put, TTL | `cloud/aws.py` `DynamoIdempotencyStore` |
+| LangGraph checkpoints, audit log | Aurora PostgreSQL; audit append only by grants (`infra/aws/sql/app_role.sql`) | `cloud/postgres.py` |
+| `KillSwitch` file | SSM parameter, read at most every 3 seconds per task | `cloud/aws.py` `SsmKillSwitch` |
+| `BedrockLLM` | Amazon Bedrock through a VPC interface endpoint | `rag/generator.py` |
+| `HybridIndex` | In process, built from the guidelines in the image at start up | unchanged; OpenSearch Serverless or Bedrock Knowledge Bases when the corpus outgrows memory |
+| Service identities | One IAM task role per service (web, worker), least privilege | `infra/aws/iam.tf` |
+| Agent identities | Tool scopes per agent inside the service, checked and audited on every call | `agents/governance.py` |
+
+Not in this Terraform, on purpose: authentication in front of the workbench (put Cognito or your
+identity provider on the ALB listener, and take the approver's role from their token rather than the
+form), WAF, and a remote state backend. All three depend on the organisation deploying it.

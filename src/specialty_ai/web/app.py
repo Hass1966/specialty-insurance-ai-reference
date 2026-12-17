@@ -19,6 +19,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from ..agents import HUMAN_ROLES, KillSwitchEngaged, PermissionDenied, UnderwritingService, build_service
+from ..cloud import make_queue
 from ..config import Settings, get_settings
 from ..rag import RagPipeline
 
@@ -46,6 +47,7 @@ def create_app(settings: Settings | None = None, service: UnderwritingService | 
     s = settings or get_settings()
     svc = service or build_service(s)
     rag = RagPipeline(svc.index, svc.llm, top_k=s.retrieval_top_k)
+    queue = make_queue(s)[0] if s.queue_url else None
     app = FastAPI(title="Kestrel Bay Specialty underwriting workbench (fictional)", version="0.1.0")
 
     def submissions() -> list[dict[str, Any]]:
@@ -74,9 +76,7 @@ def create_app(settings: Settings | None = None, service: UnderwritingService | 
         }
 
     def audit(key: str) -> list[dict[str, Any]]:
-        rows = svc.audit.db.execute(
-            "SELECT ts, actor, action, outcome, detail FROM audit WHERE subject=? ORDER BY id", (key,)).fetchall()
-        return [{"ts": ts, "actor": a, "action": b, "outcome": c, "detail": json.loads(d)} for ts, a, b, c, d in rows]
+        return svc.audit.timeline(key)
 
     def find(key: str) -> dict[str, Any]:
         for body in submissions():
@@ -95,18 +95,25 @@ def create_app(settings: Settings | None = None, service: UnderwritingService | 
 
     @app.post("/api/cases/run")
     def run_all() -> dict[str, Any]:
-        """Send every sample submission through the agents. Already processed versions are skipped."""
-        done, skipped = [], []
+        """Send every sample submission through the agents. Already processed versions are skipped.
+
+        Deployed with a queue (SAI_QUEUE_URL), submissions go onto SQS and the worker service processes
+        them, exactly as a broker portal would send them; locally they are handled in process."""
+        done, skipped, queued = [], [], []
         for body in submissions():
             key = key_of(body)
             if snapshot(key)[0]:
                 skipped.append(key)
                 continue
+            if queue is not None:
+                queue.send("submissions", body, key)
+                queued.append(key)
+                continue
             try:
                 done.append(svc.handle(body)["key"])
             except KillSwitchEngaged as exc:
                 raise HTTPException(423, str(exc)) from exc
-        return {"processed": done, "skipped": skipped}
+        return {"processed": done, "skipped": skipped, "queued": queued}
 
     @app.get("/api/cases/{key}")
     def case(key: str) -> dict[str, Any]:
@@ -141,6 +148,10 @@ def create_app(settings: Settings | None = None, service: UnderwritingService | 
         return {"answer": r.final_text, "grounded": r.grounded, "refused": r.refused,
                 "citations": [{"chunk_id": h.chunk.chunk_id, "section": h.chunk.section, "text": h.chunk.text}
                               for h in r.hits]}
+
+    @app.get("/healthz", include_in_schema=False)
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
 
     @app.get("/api/kill-switch")
     def kill_state() -> dict[str, Any]:

@@ -80,6 +80,28 @@ def _cmd_chaos(a: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_worker(a: argparse.Namespace) -> int:
+    """Long running intake consumer: the ECS worker service runs this."""
+    import time
+
+    from .agents import build_service
+    from .cloud import make_queue
+    from .intake import CircuitBreaker, IntakeConsumer
+
+    s = get_settings()
+    svc = build_service(s, persistent=True)
+    queue, idem = make_queue(s)
+    consumer = IntakeConsumer(queue, idem, svc.handle, CircuitBreaker("policy-admin"), timeout_s=s.handler_timeout_s,
+                              gates=[svc.kill.reason])
+    logging.getLogger("specialty_ai").setLevel(logging.INFO)
+    logging.getLogger("specialty_ai").info("worker started")
+    while True:
+        if consumer.run_once() == 0:
+            time.sleep(a.idle_s)  # paused (kill switch, open circuit) or the queue is empty after a long poll
+        if a.once:
+            return 0
+
+
 def _cmd_web(a: argparse.Namespace) -> int:
     from .web import main as web_main
 
@@ -133,6 +155,11 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--before-fix", action="store_true")
     s.add_argument("--compare", action="store_true", help="print before and after side by side")
     s.set_defaults(fn=_cmd_chaos)
+
+    s = sub.add_parser("worker", help="consume submissions from the queue until stopped (ECS worker service)")
+    s.add_argument("--idle-s", type=float, default=2.0)
+    s.add_argument("--once", action="store_true", help="process one batch and exit (for tests)")
+    s.set_defaults(fn=_cmd_worker)
 
     s = sub.add_parser("web", help="run the underwriter workbench UI (needs the web extra)")
     s.add_argument("--host", default="127.0.0.1")

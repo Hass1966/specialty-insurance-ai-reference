@@ -9,13 +9,46 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix: { python: ["3.11", "3.12", "3.13"] }
+    services:
+      # Aurora stand in: runs the PostgreSQL checkpoint and audit tests (shared state across tasks).
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: test, POSTGRES_DB: specialty_ai_test }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      SAI_TEST_DATABASE_URL: postgresql://postgres:test@localhost:5432/specialty_ai_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "${{ matrix.python }}" }
-      - run: pip install -e ".[dev]"
+      - run: pip install -e ".[dev,aws]"
       - run: ruff check src tests
       - run: pytest
+
+  terraform:
+    runs-on: ubuntu-latest
+    defaults:
+      run: { working-directory: infra/aws }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_version: "1.9.8" }
+      - run: terraform fmt -recursive -diff || true
+      - run: terraform init -backend=false -input=false
+      - run: terraform validate
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t specialty-ai:ci .
+      - name: Smoke test the image
+        run: |
+          docker run -d --name sai -p 8000:8000 -e SAI_LLM_PROVIDER=extractive specialty-ai:ci
+          for i in $(seq 1 30); do curl -fs localhost:8000/healthz && break; sleep 1; done
+          curl -fs -X POST localhost:8000/api/cases/run | python -c "import json,sys; d=json.load(sys.stdin); assert len(d['processed'])==12, d"
+          docker logs sai
 
   rag-eval-gate:
     # Runs the evaluation with the deterministic baseline, so it needs no credentials. Fails the build if

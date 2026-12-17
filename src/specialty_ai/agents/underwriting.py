@@ -54,7 +54,7 @@ class UnderwritingService:
     def __init__(self, rules: RulesEngine, index: HybridIndex, policy_admin: PolicyAdmin, *,
                  llm: LLM | None = None, audit: AuditLog | None = None, kill_switch: KillSwitch | None = None,
                  checkpoint_path: str = ":memory:", evidence_search: Callable[..., Any] | None = None,
-                 llm_breaker: CircuitBreaker | None = None):
+                 llm_breaker: CircuitBreaker | None = None, checkpointer: Any = None):
         self.rules, self.index, self.pas = rules, index, policy_admin
         self.llm = llm or ExtractiveLLM()
         self.audit = audit or AuditLog()
@@ -65,7 +65,7 @@ class UnderwritingService:
         self.tools.register("search_guidelines", "guidelines:read", evidence_search or self._search_guidelines)
         self.tools.register("invoke_llm", "llm:invoke", lambda question, context: self.llm_breaker.call(
             lambda: self.llm.answer(question, context)))
-        self.checkpointer = SqliteSaver(sqlite3.connect(checkpoint_path, check_same_thread=False))
+        self.checkpointer = checkpointer or SqliteSaver(sqlite3.connect(checkpoint_path, check_same_thread=False))
         self.graph = self._build().compile(checkpointer=self.checkpointer)
 
     # ---- tools ------------------------------------------------------------------------------
