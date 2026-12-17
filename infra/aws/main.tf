@@ -127,15 +127,15 @@ variable "deletion_protection" {
 }
 
 locals {
-  azs          = ["${var.region}a", "${var.region}b"]
-  account_id   = data.aws_caller_identity.current.account_id
-  partition    = data.aws_partition.current.partition
-  https        = var.certificate_arn != ""
-  db_name      = "specialty_ai"
-  kill_switch  = "/${var.name}/kill-switch"
-  queue_name   = "${var.name}-submissions"
-  app_port     = 8000
-  log_days     = 90
+  azs         = ["${var.region}a", "${var.region}b"]
+  account_id  = data.aws_caller_identity.current.account_id
+  partition   = data.aws_partition.current.partition
+  https       = var.certificate_arn != ""
+  db_name     = "specialty_ai"
+  kill_switch = "/${var.name}/kill-switch"
+  queue_name  = "${var.name}-submissions"
+  app_port    = 8000
+  log_days    = 90
   common_env = [
     { name = "AWS_REGION", value = var.region },
     { name = "SAI_DATA_DIR", value = "/app/data" },

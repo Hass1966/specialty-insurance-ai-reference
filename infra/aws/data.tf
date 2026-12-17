@@ -35,23 +35,23 @@ resource "aws_kms_key_policy" "data" {
 
 # ---------- Aurora PostgreSQL: LangGraph checkpoints and the audit log ----------
 resource "aws_rds_cluster" "db" {
-  cluster_identifier            = var.name
-  engine                        = "aurora-postgresql"
-  engine_mode                   = "provisioned"
-  engine_version                = "16.6"
-  database_name                 = local.db_name
-  master_username               = "specialty"
-  manage_master_user_password   = true # generated and rotated in Secrets Manager, never in state or code
-  db_subnet_group_name          = module.vpc.database_subnet_group_name
-  vpc_security_group_ids        = [aws_security_group.db.id]
-  storage_encrypted             = true
-  kms_key_id                    = aws_kms_key.data.arn
-  backup_retention_period       = 14
-  preferred_backup_window       = "02:00-03:00"
-  copy_tags_to_snapshot         = true
-  deletion_protection           = var.deletion_protection
-  skip_final_snapshot           = !var.deletion_protection
-  final_snapshot_identifier     = var.deletion_protection ? "${var.name}-final" : null
+  cluster_identifier                  = var.name
+  engine                              = "aurora-postgresql"
+  engine_mode                         = "provisioned"
+  engine_version                      = "16.6"
+  database_name                       = local.db_name
+  master_username                     = "specialty"
+  manage_master_user_password         = true # generated and rotated in Secrets Manager, never in state or code
+  db_subnet_group_name                = module.vpc.database_subnet_group_name
+  vpc_security_group_ids              = [aws_security_group.db.id]
+  storage_encrypted                   = true
+  kms_key_id                          = aws_kms_key.data.arn
+  backup_retention_period             = 14
+  preferred_backup_window             = "02:00-03:00"
+  copy_tags_to_snapshot               = true
+  deletion_protection                 = var.deletion_protection
+  skip_final_snapshot                 = !var.deletion_protection
+  final_snapshot_identifier           = var.deletion_protection ? "${var.name}-final" : null
   iam_database_authentication_enabled = true
   enabled_cloudwatch_logs_exports     = ["postgresql"]
 
@@ -63,14 +63,14 @@ resource "aws_rds_cluster" "db" {
 
 # Writer and reader in different AZs: Aurora fails over to the reader in about 30 seconds.
 resource "aws_rds_cluster_instance" "db" {
-  count                        = 2
-  identifier                   = "${var.name}-${count.index}"
-  cluster_identifier           = aws_rds_cluster.db.id
-  instance_class               = "db.serverless"
-  engine                       = aws_rds_cluster.db.engine
-  engine_version               = aws_rds_cluster.db.engine_version
-  availability_zone            = local.azs[count.index]
-  performance_insights_enabled = true
+  count                           = 2
+  identifier                      = "${var.name}-${count.index}"
+  cluster_identifier              = aws_rds_cluster.db.id
+  instance_class                  = "db.serverless"
+  engine                          = aws_rds_cluster.db.engine
+  engine_version                  = aws_rds_cluster.db.engine_version
+  availability_zone               = local.azs[count.index]
+  performance_insights_enabled    = true
   performance_insights_kms_key_id = aws_kms_key.data.arn
 }
 

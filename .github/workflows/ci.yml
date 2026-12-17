@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: hashicorp/setup-terraform@v3
         with: { terraform_version: "1.9.8" }
-      - run: terraform fmt -recursive -diff || true
+      - run: terraform fmt -recursive -check -diff
       - run: terraform init -backend=false -input=false
       - run: terraform validate
 
