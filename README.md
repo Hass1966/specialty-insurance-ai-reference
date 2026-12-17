@@ -4,10 +4,33 @@ Agentic underwriting, RAG evaluation and resilient event-driven intake for **Kes
 a fictional specialty insurer writing marine cargo, commercial property, cyber and professional
 indemnity.
 
-> **About this repository.** This is my own code with synthetic data. It recreates the kind of
-> architecture I have designed for insurance and banking clients, without any client code or client
-> data, which I cannot share. Every company name, rate, rule and wording here is invented.
+> **About this repository.** An independent open source project, built on my own time with my own
+> code. It applies patterns from more than 25 years of enterprise and AI architecture, rebuilt from
+> scratch with synthetic data. It contains no client or employer code, data or documents, and every
+> company name, rate, rule and wording here is invented. It is not affiliated with any employer.
 > Hassan Shuman, [hassanshuman.co.uk](https://hassanshuman.co.uk)
+
+## In two minutes
+
+**The problem.** Specialty underwriters spend a large part of the day triaging broker submissions:
+checking appetite, finding the right guideline and writing up why a risk is quoted, referred or
+declined. AI can speed this up, but only if every decision is explainable, stays inside delegated
+authority and leaves an audit trail a regulator would accept.
+
+**What this does.** It takes a broker submission, applies the underwriting rules, finds the
+supporting guideline with citations, writes a plain English rationale and routes the case: quote
+inside authority, refer to an underwriter, decline, or ask the broker for missing information.
+
+**Why it is safe to put in front of underwriters.** Rules make the decision and the AI only
+explains it; an explanation that is not grounded in the evidence is replaced. Agents can only use
+the tools their role allows, only a senior underwriter can confirm a decline, every action is
+written to an append only audit log, and a kill switch stops the agents at once.
+
+**The evidence.** 56 automated tests in CI. Retrieval evaluation: groundedness 1.00, answer
+accuracy 0.96, refusal accuracy 1.00. A simulated five minute outage of the policy admin system
+produced no duplicate quotes, and the bug it exposed is fixed and written up in a postmortem.
+
+The rest of this page is for architects and engineers.
 
 ## What it shows
 
