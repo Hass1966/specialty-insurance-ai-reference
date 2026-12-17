@@ -20,13 +20,17 @@ dependencies = [
 
 [project.optional-dependencies]
 aws = ["boto3>=1.34"]
-dev = ["pytest>=8", "ruff>=0.5"]
+web = ["fastapi>=0.110", "uvicorn>=0.29"]
+dev = ["pytest>=8", "ruff>=0.5", "fastapi>=0.110", "httpx>=0.27"]
 
 [project.scripts]
 specialty-ai = "specialty_ai.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+specialty_ai = ["web/static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

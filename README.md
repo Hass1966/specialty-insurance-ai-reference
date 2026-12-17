@@ -26,11 +26,34 @@ explains it; an explanation that is not grounded in the evidence is replaced. Ag
 the tools their role allows, only a senior underwriter can confirm a decline, every action is
 written to an append only audit log, and a kill switch stops the agents at once.
 
-**The evidence.** 56 automated tests in CI. Retrieval evaluation: groundedness 1.00, answer
+**The evidence.** 63 automated tests in CI. Retrieval evaluation: groundedness 1.00, answer
 accuracy 0.96, refusal accuracy 1.00. A simulated five minute outage of the policy admin system
 produced no duplicate quotes, and the bug it exposed is fixed and written up in a postmortem.
 
+![Underwriting workbench demo](docs/demo/workbench-demo.gif)
+
+*Forty seconds in the underwriter workbench: an automatic quote inside authority, an underwriter blocked from
+confirming a decline, a senior underwriter approving it, the audit trail, a cited answer from the guidelines and
+the kill switch. [Full quality video](docs/demo/workbench-demo.mp4).*
+
 The rest of this page is for architects and engineers.
+
+## Underwriter workbench
+
+```bash
+pip install -e ".[web]"
+specialty-ai web                         # http://localhost:8000, then "Run submissions through the agents"
+```
+
+A single page UI on a small FastAPI layer. It decides nothing itself: it reads the same LangGraph state the
+agents write, and an approval in the browser goes through the same `approve` call as the CLI and MCP server, so
+role scopes, the kill switch and the audit log apply exactly as they do everywhere else (`tests/test_web.py`).
+
+| Decision with evidence and rationale | Guardrail: only a senior underwriter can confirm a decline |
+|---|---|
+| ![Automatic quote](docs/images/workbench-auto-quote.png) | ![Decline guardrail](docs/images/workbench-decline-guardrail.png) |
+| **Append only audit trail, agents and people** | **Ask the guidelines, cited or refused** |
+| ![Audit trail](docs/images/workbench-audit-trail.png) | ![Ask the guidelines](docs/images/workbench-ask.png) |
 
 ## What it shows
 
@@ -45,6 +68,7 @@ The rest of this page is for architects and engineers.
 | Evaluation dataset, traces and failure triage by layer, CI gate | [ADR 0003](docs/adr/0003-hybrid-retrieval-and-evaluation-by-layer.md) | [Evaluation report](docs/evaluation-report.md) |
 | Event-driven intake: idempotency, retries with jitter, circuit breaker, timeouts, backpressure, dead letters, replay | [ADR 0002](docs/adr/0002-durable-queue-idempotency-and-dead-letters.md) | `tests/test_intake.py` |
 | Failure injection and a written postmortem with before and after numbers | `src/specialty_ai/chaos.py` | [PM-001](docs/postmortems/PM-001-policy-admin-outage.md) |
+| Underwriter workbench UI on the same guardrails | `src/specialty_ai/web/` | `tests/test_web.py` |
 | AWS deployment design | [Architecture](docs/architecture.md) | |
 
 ## How it works
@@ -69,7 +93,7 @@ authentication), quotes above authority and a submission with missing informatio
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
 
-pytest                                   # 56 tests
+pytest                                   # 63 tests
 specialty-ai eval                        # RAG evaluation and gate
 specialty-ai demo                        # all submissions through intake and the agents
 specialty-ai approve S-1002:v1 --approver ana --role underwriter

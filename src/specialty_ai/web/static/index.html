@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Underwriting workbench | Kestrel Bay Specialty (fictional)</title>
+<style>
+  :root {
+    --ink: #13202f; --ink-2: #4a5868; --ink-3: #7b8794; --line: #e3e7ec; --bg: #f5f6f8; --card: #fff;
+    --navy: #0f2a44; --navy-2: #1b3d5f; --accent: #0e7c86; --accent-soft: #e3f3f4;
+    --green: #1f7a4d; --green-soft: #e4f4ea; --amber: #9a5b00; --amber-soft: #fdf0db;
+    --red: #b42318; --red-soft: #fde7e5; --blue: #1d4ed8; --blue-soft: #e6edfd; --grey-soft: #eef0f3;
+    --radius: 10px; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  button, input, select, textarea { font: inherit; }
+  header { background: var(--navy); color: #fff; display: flex; align-items: center; gap: 18px; padding: 0 22px; height: 58px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: .2px; }
+  .brand svg { flex: none; }
+  .brand small { display: block; font-weight: 400; color: #9fb3c8; font-size: 12px; letter-spacing: 0; }
+  nav { display: flex; gap: 4px; margin-left: 18px; }
+  nav button { background: none; border: 0; color: #c6d3e1; padding: 8px 12px; border-radius: 6px; cursor: pointer; }
+  nav button.on { background: var(--navy-2); color: #fff; }
+  .spacer { flex: 1; }
+  .kill { display: flex; align-items: center; gap: 10px; color: #c6d3e1; font-size: 13px; }
+  .kill button { border: 1px solid #3c5a79; background: transparent; color: #fff; padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+  .kill.engaged button { background: var(--red); border-color: var(--red); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #3ccf8e; display: inline-block; }
+  .kill.engaged .dot { background: #ff6b5e; }
+  .banner { background: var(--red-soft); color: var(--red); padding: 9px 22px; font-weight: 550; display: none; }
+  .kill-on .banner { display: block; }
+
+  main { display: grid; grid-template-columns: 380px 1fr; height: calc(100% - 58px); }
+  .kill-on main { height: calc(100% - 96px); }
+  aside { border-right: 1px solid var(--line); background: var(--card); display: flex; flex-direction: column; min-height: 0; }
+  .aside-head { padding: 16px 18px 10px; }
+  .aside-head h2 { margin: 0 0 2px; font-size: 15px; }
+  .muted { color: var(--ink-3); font-size: 12.5px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 18px 12px; border-bottom: 1px solid var(--line); }
+  .chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 3px 10px; font-size: 12.5px; cursor: pointer; color: var(--ink-2); }
+  .chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .list { overflow-y: auto; flex: 1; }
+  .row { padding: 12px 18px; border-bottom: 1px solid var(--line); cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; }
+  .row:hover { background: #fafbfc; }
+  .row.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+  .row .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .meta { color: var(--ink-3); font-size: 12.5px; grid-column: 1; }
+  .row .prem { font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: 13px; text-align: right; }
+  .pill { display: inline-block; border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .p-quoted, .p-approved { background: var(--green-soft); color: var(--green); }
+  .p-awaiting_approval { background: var(--amber-soft); color: var(--amber); }
+  .p-information_requested { background: var(--blue-soft); color: var(--blue); }
+  .p-overridden { background: var(--grey-soft); color: var(--ink-2); }
+  .p-not_processed { background: var(--grey-soft); color: var(--ink-3); }
+  .r-quote { color: var(--green); } .r-refer { color: var(--amber); } .r-decline { color: var(--red); } .r-request_information { color: var(--blue); }
+
+  section.detail { overflow-y: auto; padding: 24px 28px 40px; min-height: 0; }
+  .empty { margin: 80px auto; max-width: 460px; text-align: center; color: var(--ink-2); }
+  .empty h2 { color: var(--ink); }
+  .btn { border: 1px solid var(--line); background: #fff; color: var(--ink); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 550; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.good { background: var(--green); border-color: var(--green); color: #fff; }
+  .btn.bad { background: #fff; border-color: #e7b4ae; color: var(--red); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .title { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 18px; }
+  .title h1 { font-size: 22px; margin: 0; }
+  .title .sub { color: var(--ink-2); }
+  .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; }
+  .card h3 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--ink-3); font-weight: 650; }
+  .c4 { grid-column: span 4; } .c5 { grid-column: span 5; } .c7 { grid-column: span 7; } .c8 { grid-column: span 8; } .c12 { grid-column: span 12; } .c6 { grid-column: span 6; }
+  .kpi { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .kpi.small { font-size: 18px; }
+  dl.facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; }
+  dl.facts dt { color: var(--ink-3); }
+  dl.facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+  ul.hits { margin: 0; padding: 0; list-style: none; }
+  ul.hits li { padding: 8px 0; border-top: 1px solid var(--line); display: flex; gap: 10px; }
+  ul.hits li:first-child { border-top: 0; padding-top: 0; }
+  .tag { font-family: var(--mono); font-size: 11.5px; background: var(--grey-soft); color: var(--ink-2); padding: 1px 6px; border-radius: 4px; white-space: nowrap; height: fit-content; }
+  .evidence { border-left: 3px solid var(--accent); padding: 4px 0 4px 12px; margin: 0 0 12px; }
+  .evidence:last-child { margin-bottom: 0; }
+  .evidence .src { font-family: var(--mono); font-size: 12px; color: var(--accent); }
+  .rationale { background: #fbfcfd; border: 1px dashed var(--line); border-radius: 8px; padding: 12px 14px; }
+  .badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--green); background: var(--green-soft); border-radius: 6px; padding: 2px 8px; margin-bottom: 8px; font-weight: 600; }
+  .approve { border: 1px solid #f1d39f; background: #fffaf0; }
+  .approve h3 { color: var(--amber); }
+  .form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+  .form label { display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-2); }
+  .form input, .form select, .form textarea { border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; background: #fff; }
+  .form .full { grid-column: span 2; }
+  .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .msg { margin-top: 10px; padding: 9px 12px; border-radius: 7px; font-size: 13px; display: none; }
+  .msg.show { display: block; }
+  .msg.err { background: var(--red-soft); color: var(--red); }
+  .msg.ok { background: var(--green-soft); color: var(--green); }
+  .timeline { margin: 0; padding: 0; list-style: none; font-size: 13px; }
+  .timeline li { display: grid; grid-template-columns: 72px 150px 1fr auto; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); align-items: baseline; }
+  .timeline li:first-child { border-top: 0; }
+  .timeline .t { color: var(--ink-3); font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: 12px; }
+  .timeline .who { font-weight: 600; }
+  .timeline .human { color: var(--accent); }
+  .ok-txt { color: var(--green); } .bad-txt { color: var(--red); } .warn-txt { color: var(--amber); }
+  .ask { max-width: 860px; }
+  .ask form { display: flex; gap: 10px; margin: 14px 0 18px; }
+  .ask input[type=text] { flex: 1; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .ask select { border: 1px solid var(--line); border-radius: 8px; padding: 10px; background: #fff; }
+  .answer { font-size: 15px; }
+  .examples { display: flex; gap: 8px; flex-wrap: wrap; }
+  .foot { color: var(--ink-3); font-size: 12px; margin-top: 22px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } aside { max-height: 40vh; } .c4, .c5, .c6, .c7, .c8 { grid-column: span 12; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="#0e7c86"/><path d="M7 19 L14 8 L21 19 Z" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><path d="M5 21 H23" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>
+    <div>Kestrel Bay Specialty<small>Underwriting workbench (fictional insurer, synthetic data)</small></div>
+  </div>
+  <nav>
+    <button id="tab-cases" class="on" onclick="showTab('cases')">Submissions</button>
+    <button id="tab-ask" onclick="showTab('ask')">Ask the guidelines</button>
+  </nav>
+  <div class="spacer"></div>
+  <div class="kill" id="kill"><span class="dot"></span><span id="kill-label">Agents running</span><button id="kill-btn" onclick="toggleKill()">Stop all agents</button></div>
+</header>
+<div class="banner" id="banner">Kill switch engaged: every agent is stopped. Work stays queued and resumes when released.</div>
+
+<main id="view-cases">
+  <aside>
+    <div class="aside-head">
+      <h2>Broker submissions</h2>
+      <div class="muted" id="counts">Loading...</div>
+    </div>
+    <div class="filters" id="filters"></div>
+    <div class="list" id="list"></div>
+  </aside>
+  <section class="detail" id="detail"></section>
+</main>
+
+<main id="view-ask" style="display:none; grid-template-columns: 1fr;">
+  <section class="detail">
+    <div class="ask">
+      <h1 style="font-size:22px;margin:0 0 4px">Ask the guidelines and wordings</h1>
+      <div class="muted">Answers come only from the retrieved text, with citations. If the documents do not answer the question, the assistant refuses rather than guessing.</div>
+      <form onsubmit="ask(event)">
+        <input type="text" id="q" placeholder="For example: what is the minimum deductible for flood claims?" autocomplete="off">
+        <select id="cob">
+          <option value="">All classes</option>
+          <option value="marine_cargo">Marine cargo</option>
+          <option value="commercial_property">Commercial property</option>
+          <option value="cyber">Cyber</option>
+          <option value="professional_indemnity">Professional indemnity</option>
+        </select>
+        <button class="btn primary">Ask</button>
+      </form>
+      <div class="examples" id="examples"></div>
+      <div id="answer" style="margin-top:18px"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const COB = { marine_cargo: 'Marine cargo', commercial_property: 'Commercial property', cyber: 'Cyber', professional_indemnity: 'Professional indemnity' };
+const STATUS = { quoted: 'Quoted', approved: 'Approved', awaiting_approval: 'Needs underwriter', information_requested: 'Info requested', overridden: 'Overridden', not_processed: 'Not processed' };
+const REC = { quote: 'Quote', refer: 'Refer', decline: 'Decline', request_information: 'Request information' };
+const AGENT = { 'rules-agent': 'Rules agent', 'evidence-agent': 'Evidence agent', 'explainer-agent': 'Explainer agent', 'router-agent': 'Router agent' };
+const FILTERS = [['all', 'All'], ['awaiting_approval', 'Needs underwriter'], ['quoted', 'Quoted'], ['information_requested', 'Info requested'], ['done', 'Decided']];
+let state = { cases: [], selected: null, filter: 'all', kill: null };
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const gbp = (n) => n == null ? '' : 'GBP ' + Number(n).toLocaleString('en-GB', { maximumFractionDigits: 0 });
+const nice = (k) => esc(String(k).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()));
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...opts });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.detail || r.statusText);
+  return body;
+}
+
+async function load(keepSelection = true) {
+  const d = await api('/api/cases');
+  state.cases = d.cases;
+  setKill(d.kill_switch);
+  if (state.cases.every((c) => c.status === 'not_processed')) { renderList(); renderEmpty(); return; }
+  renderList();
+  const first = state.cases.find((c) => c.status === 'awaiting_approval') || state.cases[0];
+  if (!keepSelection || !state.selected) select(first.key);
+}
+
+function renderEmpty() {
+  $('detail').innerHTML = `<div class="empty"><h2>Twelve broker submissions are waiting</h2>
+    <p>Run them through the agents. Rules decide, evidence is retrieved from the guidelines, a rationale is written and checked, and each case is routed: an automatic quote inside delegated authority, an underwriter decision, or a request for information.</p>
+    <button class="btn primary" onclick="runAll()">Run submissions through the agents</button></div>`;
+}
+
+async function runAll() {
+  try { await api('/api/cases/run', { method: 'POST' }); await load(false); }
+  catch (e) { alert(e.message); }
+}
+
+function renderList() {
+  const counts = state.cases.reduce((m, c) => (m[c.status] = (m[c.status] || 0) + 1, m), {});
+  const decided = (counts.approved || 0) + (counts.overridden || 0);
+  $('counts').textContent = state.cases.some((c) => c.status !== 'not_processed')
+    ? `${state.cases.length} submissions: ${counts.quoted || 0} quoted automatically, ${counts.awaiting_approval || 0} need an underwriter, ${counts.information_requested || 0} need information${decided ? `, ${decided} decided` : ''}`
+    : `${state.cases.length} submissions not yet processed`;
+  $('filters').innerHTML = FILTERS.map(([k, l]) => `<button class="chip ${state.filter === k ? 'on' : ''}" onclick="setFilter('${k}')">${l}</button>`).join('');
+  const show = state.cases.filter((c) => state.filter === 'all' || c.status === state.filter || (state.filter === 'done' && ['approved', 'overridden'].includes(c.status)));
+  $('list').innerHTML = show.map((c) => `
+    <div class="row ${state.selected === c.key ? 'on' : ''}" onclick="select('${c.key}')">
+      <div class="name">${esc(c.insured_name.replace(' (fictional)', ''))}</div>
+      <div><span class="pill p-${c.status}">${STATUS[c.status] || nice(c.status)}</span></div>
+      <div class="meta">${esc(c.key)} · ${COB[c.class_of_business]} · <span class="r-${c.recommendation}">${REC[c.recommendation] || ''}</span></div>
+      <div class="prem">${gbp(c.premium)}</div>
+    </div>`).join('') || '<div class="row"><div class="meta">Nothing in this view.</div></div>';
+}
+
+function setFilter(f) { state.filter = f; renderList(); }
+
+async function select(key) {
+  state.selected = key;
+  renderList();
+  const c = await api('/api/cases/' + encodeURIComponent(key));
+  renderCase(c);
+  $('detail').scrollTop = 0;
+}
+
+function renderCase(c) {
+  const a = c.assessment || {}, ind = a.indication || {}, sub = c.submission;
+  const hits = (a.rule_hits || []).filter((h) => !h.rule_id.endsWith('.required'));
+  const loads = Object.entries(ind.loads_pct || {}).map(([k, v]) => `${nice(k)} +${v}%`).join(', ') || 'None';
+  const grounded = c.explanation_source === 'template' ? 'Rule based rationale, every figure from the rules engine'
+    : c.explanation_source && c.explanation_source.startsWith('template_after') ? 'LLM text rejected, rule based rationale used'
+    : 'LLM rationale, checked against the evidence';
+  const scopeNote = c.pending && c.pending.required_scope === 'decisions:decline'
+    ? 'Confirming a decline needs a <b>senior underwriter</b>.'
+    : 'Needs an <b>underwriter</b> or <b>senior underwriter</b>.';
+  $('detail').innerHTML = `
+    <div class="title">
+      <div style="flex:1">
+        <h1>${esc(sub.insured_name)}</h1>
+        <div class="sub">${esc(c.key)} · ${COB[sub.class_of_business]} · via ${esc(sub.broker)}</div>
+        <div class="muted" style="margin-top:2px">${esc(sub.activity)}</div>
+      </div>
+      <span class="pill p-${c.status}" style="font-size:13px;padding:4px 12px">${STATUS[c.status] || nice(c.status)}</span>
+    </div>
+    <div class="grid">
+      <div class="card c4"><h3>Recommendation</h3><div class="kpi r-${a.recommendation}">${REC[a.recommendation] || '-'}</div>
+        <div class="muted">${a.within_delegated_authority ? 'Inside delegated authority' : 'Outside delegated authority'}</div></div>
+      <div class="card c4"><h3>Indicative premium</h3><div class="kpi">${a.recommendation === 'decline' ? '<span class="muted" style="font-size:18px">Not rated</span>' : (gbp(ind.premium) || '-')}</div>
+        <div class="muted">${ind.base_rate_pct != null ? `Base rate ${ind.base_rate_pct}%, loads: ${esc(loads)}` : ''}</div></div>
+      <div class="card c4"><h3>Policy admin</h3><div class="kpi small" style="font-family:var(--mono)">${esc(c.pas_reference || '-')}</div>
+        <div class="muted">Recorded in the system of record</div></div>
+
+      ${c.pending ? `<div class="card c12 approve"><h3>Underwriter decision required</h3>
+        <div>The agents recommend <b class="r-${a.recommendation}">${REC[a.recommendation]}</b>. Agents cannot approve their own work. ${scopeNote}</div>
+        <div class="form">
+          <label>Your name<input id="approver" value="Ana Ruiz"></label>
+          <label>Your role<select id="role"><option value="underwriter">Underwriter</option><option value="senior_underwriter">Senior underwriter</option><option value="assistant">Underwriting assistant</option></select></label>
+          <label class="full">Note for the audit log<input id="note" placeholder="Optional"></label>
+        </div>
+        <div class="actions">
+          <button class="btn good" onclick="decide('approve')">Approve recommendation</button>
+          <button class="btn bad" onclick="decide('reject')">Override</button>
+        </div>
+        <div class="msg" id="msg"></div></div>` : ''}
+      ${c.approval ? `<div class="card c12"><h3>Human decision</h3><div><b>${esc(c.approval.approver)}</b> (${nice(c.approval.role)}) ${c.approval.decision === 'approve' ? '<span class="ok-txt">approved</span>' : '<span class="bad-txt">overrode</span>'} the recommendation.${c.approval.note ? ` Note: "${esc(c.approval.note)}"` : ''}</div></div>` : ''}
+
+      <div class="card c5"><h3>Why: rules that fired</h3>
+        ${hits.length ? `<ul class="hits">${hits.map((h) => `<li><span class="tag">${esc(h.rule_id)}</span><span>${esc(h.reason)}</span></li>`).join('')}</ul>` : '<div class="muted">No referral or decline rules fired. The risk is inside appetite.</div>'}
+        ${(a.missing_fields || []).length ? `<div style="margin-top:10px"><b class="r-request_information">Missing information:</b> ${a.missing_fields.map(nice).join(', ')}</div>` : ''}
+        <h3 style="margin-top:18px">Submission details</h3>
+        <dl class="facts">${Object.entries(sub.details).map(([k, v]) => `<dt>${nice(k)}</dt><dd>${typeof v === 'number' && v > 9999 ? Number(v).toLocaleString('en-GB') : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : esc(v)}</dd>`).join('')}</dl>
+      </div>
+
+      <div class="card c7"><h3>Rationale for the broker</h3>
+        <div class="rationale"><div class="badge">&#10003; ${esc(grounded)}</div><div>${esc(c.explanation || '')}</div></div>
+        ${(c.warnings || []).length ? `<div class="warn-txt" style="margin-top:8px">${c.warnings.map(esc).join('<br>')}</div>` : ''}
+        <h3 style="margin-top:18px">Guideline evidence, cited</h3>
+        ${(c.evidence || []).map((e) => `<div class="evidence"><div class="src">[${esc(e.chunk_id)}] ${esc(e.section)}</div><div>${esc(e.text)}</div></div>`).join('') || '<div class="muted">No evidence retrieved, so nothing is issued automatically.</div>'}
+      </div>
+
+      <div class="card c12"><h3>Audit trail (append only)</h3>
+        <ul class="timeline">${(c.audit || []).map((r, i, all) => `<li>
+          <span class="t">+${(r.ts - all[0].ts) < 1 ? ((r.ts - all[0].ts) * 1000).toFixed(0) + ' ms' : (r.ts - all[0].ts).toFixed(1) + ' s'}</span>
+          <span class="who ${r.actor.startsWith('human:') ? 'human' : ''}">${r.actor.startsWith('human:') ? esc(r.actor.slice(6)) + ' (human)' : esc(AGENT[r.actor] || r.actor)}</span>
+          <span>${r.action === 'step' ? 'completed step' : r.action.startsWith('tool:') ? 'called tool <span class="tag">' + esc(r.action.slice(5)) + '</span>' : esc(r.action)}${r.detail && r.detail.required_scope ? ' needing <span class="tag">' + esc(r.detail.required_scope) + '</span>' : ''}</span>
+          <span class="${r.outcome === 'ok' || r.outcome === 'approved' ? 'ok-txt' : r.outcome === 'paused' ? 'warn-txt' : 'bad-txt'}">${esc(r.outcome)}</span></li>`).join('')}</ul>
+      </div>
+    </div>
+    <div class="foot">Kestrel Bay Specialty and every broker, insured, rate and wording here are fictional. Rules decide; the language model only explains.</div>`;
+}
+
+async function decide(decision) {
+  const msg = $('msg');
+  try {
+    const c = await api(`/api/cases/${encodeURIComponent(state.selected)}/decision`, {
+      method: 'POST', body: JSON.stringify({ approver: $('approver').value, role: $('role').value, decision, note: $('note').value }),
+    });
+    await load(true);
+    renderCase(c);
+  } catch (e) {
+    msg.className = 'msg err show';
+    msg.textContent = (e.message.includes('decisions:decline') ? 'Refused: only a senior underwriter can confirm a decline.' : e.message.includes('decisions:approve') ? 'Refused: this role cannot approve underwriting decisions.' : 'Refused: ' + e.message + '.') + ' The attempt has been written to the audit log.';
+    const c = await api('/api/cases/' + encodeURIComponent(state.selected));
+    const keep = { approver: $('approver').value, role: $('role').value, note: $('note').value, text: msg.textContent };
+    renderCase(c);
+    $('approver').value = keep.approver; $('role').value = keep.role; $('note').value = keep.note;
+    $('msg').className = 'msg err show'; $('msg').textContent = keep.text;
+  }
+}
+
+function setKill(reason) {
+  state.kill = reason;
+  document.body.classList.toggle('kill-on', !!reason);
+  $('kill').classList.toggle('engaged', !!reason);
+  $('kill-label').textContent = reason ? 'Agents stopped' : 'Agents running';
+  $('kill-btn').textContent = reason ? 'Release kill switch' : 'Stop all agents';
+}
+
+async function toggleKill() {
+  const d = await api('/api/kill-switch', { method: 'POST', body: JSON.stringify({ engaged: !state.kill, reason: 'stopped from the workbench' }) });
+  setKill(d.reason);
+}
+
+function showTab(t) {
+  $('view-cases').style.display = t === 'cases' ? 'grid' : 'none';
+  $('view-ask').style.display = t === 'ask' ? 'grid' : 'none';
+  $('tab-cases').classList.toggle('on', t === 'cases');
+  $('tab-ask').classList.toggle('on', t === 'ask');
+}
+
+const EXAMPLES = [
+  ['What is the minimum deductible for flood claims?', 'commercial_property'],
+  ['When must a cyber submission be declined?', 'cyber'],
+  ['What load applies to high theft cargo?', 'marine_cargo'],
+  ['Do you cover satellites in orbit?', ''],
+];
+$('examples').innerHTML = EXAMPLES.map(([q, c], i) => `<button class="chip" onclick="example(${i})">${esc(q)}</button>`).join('');
+function example(i) { $('q').value = EXAMPLES[i][0]; $('cob').value = EXAMPLES[i][1]; ask(); }
+
+async function ask(e) {
+  if (e) e.preventDefault();
+  const q = $('q').value.trim();
+  if (q.length < 3) return;
+  $('answer').innerHTML = '<div class="muted">Searching the guidelines and wordings...</div>';
+  try {
+    const r = await api('/api/ask', { method: 'POST', body: JSON.stringify({ question: q, class_of_business: $('cob').value || null }) });
+    $('answer').innerHTML = `<div class="card">
+      ${r.refused ? '<div class="badge" style="color:var(--amber);background:var(--amber-soft)">Not answered: the documents do not support an answer</div>' : '<div class="badge">&#10003; Grounded in the cited text</div>'}
+      <div class="answer">${esc(r.answer)}</div>
+      ${r.refused ? '' : `<h3 style="margin-top:16px">Sources</h3>${r.citations.slice(0, 3).map((c) => `<div class="evidence"><div class="src">[${esc(c.chunk_id)}] ${esc(c.section)}</div><div>${esc(c.text)}</div></div>`).join('')}`}
+    </div>`;
+  } catch (err) { $('answer').innerHTML = `<div class="msg err show">${esc(err.message)}</div>`; }
+}
+
+load(false).catch((e) => { $('detail').innerHTML = `<div class="empty">Could not reach the API: ${esc(e.message)}</div>`; });
+</script>
+</body>
+</html>

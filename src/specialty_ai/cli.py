@@ -80,6 +80,14 @@ def _cmd_chaos(a: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_web(a: argparse.Namespace) -> int:
+    from .web import main as web_main
+
+    print(f"Underwriting workbench on http://{a.host}:{a.port}")
+    web_main(a.host, a.port)
+    return 0
+
+
 def _cmd_mcp(_: argparse.Namespace) -> int:
     from .mcp_server import main
 
@@ -125,6 +133,11 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--before-fix", action="store_true")
     s.add_argument("--compare", action="store_true", help="print before and after side by side")
     s.set_defaults(fn=_cmd_chaos)
+
+    s = sub.add_parser("web", help="run the underwriter workbench UI (needs the web extra)")
+    s.add_argument("--host", default="127.0.0.1")
+    s.add_argument("--port", type=int, default=8000)
+    s.set_defaults(fn=_cmd_web)
 
     s = sub.add_parser("mcp", help="run the MCP server over stdio")
     s.set_defaults(fn=_cmd_mcp)
